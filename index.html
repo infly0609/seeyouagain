@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>豪豪粉絲團回憶大考驗</title>
+    
+    <!-- 1. 載入 Tailwind CSS (樣式) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- 2. 載入 React 和 ReactDOM -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    
+    <!-- 3. 載入 Babel (讓瀏覽器看懂 React) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- 4. 定義動畫樣式 -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap');
+        body { font-family: 'Noto Sans TC', sans-serif; }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+        @keyframes popIn {
+            0% { opacity: 0; transform: scale(0.8); }
+            70% { transform: scale(1.05); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+        @keyframes carDrive {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100vw); }
+        }
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-slide-in { animation: slideIn 0.4s ease-out forwards; }
+        .animate-pop-in { animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+        .animate-drive { animation: carDrive 5s linear infinite; }
+        .animate-spin-slow { animation: spin-slow 3s linear infinite; }
+        
+        /* 隱藏滾動條但保留功能 */
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background-color: rgba(156, 163, 175, 0.5); border-radius: 20px; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        // --- 圖示元件 (SVG) ---
+        const Icons = {
+            Clock: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>,
+            User: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+            CheckCircle: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>,
+            XCircle: () => <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>,
+            Trophy: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>,
+            Sparkles: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>,
+            ArrowRight: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>,
+            RotateCcw: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>,
+            Play: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>,
+            Star: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>,
+            Heart: ({className}) => <svg className={className} xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+        };
+
+        const CuteCar = ({ className = "" }) => (
+            <svg viewBox="0 0 200 140" className={className} xmlns="http://www.w3.org/2000/svg">
+                <g transform="translate(10, 20)">
+                <path d="M20,90 L20,40 Q20,10 50,10 L130,10 Q160,10 160,40 L160,90 Q160,100 150,100 H30 Q20,100 20,90 Z" fill="#ec6a52" stroke="white" strokeWidth="3" />
+                <path d="M25,50 L155,50 L155,40 Q155,15 130,15 L50,15 Q25,15 25,40 Z" fill="#ffffff" opacity="0.9" />
+                <rect x="35" y="20" width="45" height="25" rx="5" fill="#93aec1" opacity="0.3" />
+                <rect x="90" y="20" width="55" height="25" rx="5" fill="#93aec1" opacity="0.3" />
+                <circle cx="25" cy="80" r="6" fill="#f8b042" stroke="#e69c25" strokeWidth="2" />
+                <circle cx="155" cy="80" r="6" fill="#f8b042" stroke="#e69c25" strokeWidth="2" />
+                <rect x="15" y="92" width="150" height="8" rx="4" fill="#ddd" />
+                <circle cx="45" cy="100" r="14" fill="#333" stroke="#555" strokeWidth="2" />
+                <circle cx="45" cy="100" r="6" fill="#ddd" />
+                <circle cx="135" cy="100" r="14" fill="#333" stroke="#555" strokeWidth="2" />
+                <circle cx="135" cy="100" r="6" fill="#ddd" />
+                </g>
+            </svg>
+        );
+
+        const DecorativeCloud = ({ className = "" }) => (
+            <svg viewBox="0 0 100 60" className={className}>
+                <path d="M10,40 Q0,40 0,30 Q0,10 20,10 Q25,0 40,0 Q60,0 65,15 Q75,10 85,20 Q100,20 100,40 Q100,60 80,60 H20 Q0,60 10,40" fill="#fff" opacity="0.8" />
+            </svg>
+        );
+
+        // --- 遊戲邏輯與資料 ---
+        
+        const PALETTE = {
+            bg: '#93aec1',
+            secondary: '#9dbdba',
+            yellow: '#f8b042',
+            coral: '#ec6a52',
+            pink: '#f3b7ad',
+            white: '#ffffff',
+            textMain: '#4a5568',
+        };
+
+        const CHARACTERS = [
+            { id: 'Ning', name: 'Ning (迷妹)', avatar: 'N', color: '#f3b7ad' },
+            { id: 'Mannyun', name: '嫚芸 (醬醬)', avatar: 'M', color: '#9dbdba' },
+            { id: '5+', name: '5+ (Wu Jia Hui)', avatar: '5', color: '#ec6a52' },
+            { id: 'Dianzi', name: '點子 (兇兇怪)', avatar: 'D', color: '#f8b042' },
+            { id: 'Yujun', name: '俞均 (老大)', avatar: 'Y', color: '#93aec1' },
+        ];
+
+        const CHARACTER_ANALYSIS = {
+            'Ning': {
+                title: '堅韌的職場戰士 / 誠信駕駛',
+                summary: '2025 年經歷了職場霸凌（同事 K 的難伺候事件）與後勤工作的極大壓力，最終在年底迎來解脫，展現了強大的心理素質。雖然常抱怨想跳樓，但依然能專業地完成繁雜的活動籌備。',
+                advice: '2026 年，請把你的善良留給值得的人，把掌聲留給自己，把那些巨嬰同事留在地獄   。'
+            },
+            'Mannyun': {
+                title: '鐵打的 J 人規劃師 / 島內監獄逃脫家',
+                summary: '作為群組的「領航員」，她規劃了多次旅遊，並用影像紀錄大家的點滴（小琉球、台中行），是這群美少女的精神支柱。具備極強的執行力，堅信「出門才有呼吸的感覺」。',
+                advice: '你總是照顧著大家的行程與情緒，2026 年可以試著「斷電」一次，讓別人帶領你。請繼續用你的鏡頭，記錄下這份「天真無邪」的友情。'
+            },
+            '5+': {
+                title: '共情力滿分 INFJ / 腦內劇場大師',
+                summary: '完成了感情與職場的雙重「斷捨離」，徹底封鎖了糾纏的前男友，並勇敢對抗放羊的老闆。在群組中提供極高的情緒價值，是溫暖的「抱抱」發起人。',
+                advice: '停止在睡前「審查」自己的對話，你已經做得非常棒了。既然已經封鎖了過去的垃圾，新的一年請多相信自己的直覺，你的溫暖是群組最重要的黏著劑。'
+            },
+            'Dianzi': {
+                title: '鑒茶大師 / 勇敢的冒險者',
+                summary: '迎來人生的「轉運年」，在年底勇敢離職並不留後路，展現了空前的勇氣。對於職場雷包與特定綠茶有著敏銳的直覺。',
+                advice: '繼續相信你的吸引力法則。跨出舒適圈的第一步最難，你已經完成了。2026 年請帶著這份勇氣，在新工作中繼續發光發熱。'
+            },
+            'Yujun': {
+                title: '聖光充滿的聖母 / 冷靜領導者',
+                summary: '作為群組的「天使港灣」，多次大方開放新家讓大家跨年，並溫柔地包容這群「怪人」與調解繁雜的同學會事務。',
+                advice: '請偶爾把「脖子」留給自己休息，而不只是留給豪豪摸。你照顧了所有人，2026 年也請給自己多一點點的寵愛與獨處時間。'
+            }
+        };
+
+        const QUESTIONS_DB = [
+            { id: 101, category: 'meaningful', question: 'Ning 曾感嘆哪一段時光留下的往事是「可以講一輩子」的？', options: ['桃園跨年夜', '高中時期', '韓國慶生行', '六福村之旅'], answer: '高中時期', context: '2025 年底大家討論跨年遊戲時，Ning 感性提到高中的事可以講一輩子。' },
+            { id: 102, category: 'meaningful', question: '點子在 2025 年底做了一個需要大家給予勇氣與稱讚的重大決定是什麼？', options: ['決定結婚', '買了新房', '提離職且不留退路', '獨自出國'], answer: '提離職且不留退路', context: '點子勇敢提職並表示「不想給自己留退路」，獲得全群組熱烈鼓掌。' },
+            { id: 103, category: 'meaningful', question: '點子在 2025 年跨年聚會前，指定的「事前作業」任務之一是什麼？', options: ['準備 500 元禮物', '想一件過去一年覺得自己超棒的事', '練習一段舞', '帶高中制服'], answer: '想一件過去一年覺得自己超棒的事', context: '點子為了讓大家更有回憶感，設計了回顧自己成就的小作業。' },
+            { id: 104, category: 'meaningful', question: '2025 年 4 月，5+ 突然在群組請求什麼「心靈能量」的支援？', options: ['一頓大餐', '一個抱抱', '推薦音樂', '離職勇氣'], answer: '一個抱抱', context: '5+ 因為工作壓力突然感到低落，大家排隊發送抱抱貼圖給予溫暖。' },
+            { id: 105, category: 'meaningful', question: '哪位成員是群組公認的「行程大師」，總能迅速列出超詳細的旅遊大綱？', options: ['5+', '點子', '嫚芸', '俞均'], answer: '嫚芸', context: '嫚芸多次展現強大規劃能力，被大家封為大 J 人、行程大師。' },
+            { id: 106, category: 'meaningful', question: '關於「擇偶標準」，5+ 曾表示哪位成員是她下輩子想嫁、也是心目中的「天花板」？', options: ['嫚芸', '俞均 (老大)', '點子', '寧寧'], answer: '俞均 (老大)', context: '因為老大細心準備棉被、暖氣並包容大家跨年，被 5+ 指名為擇偶最高標。' },
+            { id: 107, category: 'meaningful', question: 'Ning 曾因為哪一件事向群組抱怨，感嘆公司同事都是「巨嬰」？', options: ['同事不會印文件', '同事抱怨披薩沒牽絲', '同事不會停車', '同事不喝水'], answer: '同事抱怨披薩沒牽絲', context: 'Ning 幫忙訂餐卻因披薩冷掉不牽絲或天氣冷點去冰被同事告狀，氣得吐槽是巨嬰。' },
+            { id: 108, category: 'meaningful', question: '嫚芸在討論朋友與價值觀時，認為哪一種情況她會選擇「道不同不相為謀」？', options: ['朋友欠錢不還', '朋友當小三', '朋友不回訊息', '朋友偷穿她衣服'], answer: '朋友當小三', context: '朋友當小三，嫚芸明確表達，道德觀不一樣的人不會是她的好朋友。' },
+            { id: 109, category: 'meaningful', question: '點子曾說，希望大家能一起陪她到什麼時候？', options: ['退休', '做阿嬤', '買房', '小孩大學畢業'], answer: '做阿嬤', context: '在討論健康與醫院時，點子感性表示希望大家一起陪伴到老。' },
+            { id: 110, category: 'meaningful', question: '老大（俞均）為什麼被群組稱為「天使」？', options: ['會算命', '總是收留大家在自家跨年過夜', '幫大家介紹男友', '抽獎手氣超好'], answer: '總是收留大家在自家跨年過夜', context: '跨年訂不到房，老大毫不猶豫開放新家讓大家「不用露宿街頭」。' },
+            { id: 111, category: 'meaningful', question: '2025 年跨年活動，大家將「美妝空空賞」擴大改為什麼活動，以便讓豪豪也能參加？', options: ['舊衣拍賣', '大家愛用物大賞', '玩具車賽車', '飲料猜測大賽'], answer: '大家愛用物大賞', context: '因為美妝太侷限，改為分享任何好物，豪豪也能推薦他的車車。' },
+            { id: 112, category: 'meaningful', question: '關於「吸引力法則」，哪位成員深信這股力量能幫她找到更好的新工作？', options: ['Ning', '嫚芸', '點子', '5+'], answer: '點子', context: '點子提職時雖然緊張，但相信吸引力法則一定能迎來轉機。' },
+            { id: 113, category: 'meaningful', question: '2022 年討論六福村行程時，老大的「漲奶」與家庭行程讓她道歉，大家的反應是？', options: ['表示遺憾', '改期再約', '暖心回應「老大的事就是我們的事」', '開玩笑酸她'], answer: '暖心回應「老大的事就是我們的事」', context: '大家體諒老大作為新手媽媽的辛勞，展現高度包容力。' },
+            { id: 114, category: 'meaningful', question: '5+ 曾發生轉帳 1600 元給誰的烏龍，差點打給銀行客服？', options: ['前男友', '嫚芸', '點子', '老大'], answer: '嫚芸', context: '5+ 轉錯錢給嫚芸，嫚芸還疑惑為何有人平白給她錢。' },
+            { id: 115, category: 'meaningful', question: '大家在 2025 年跨年夜前夕，共同達成的「生理目標」是什麼？', options: ['減肥 5 公斤', '健健康康', '戒手搖飲', '早睡早起'], answer: '健健康康', context: '經歷了一系列身體微恙與加班摧殘，大家多次強調健康才是最重要的。' },
+            { id: 116, category: 'meaningful', question: '嫚芸的媽媽曾用哪四個字形容這群朋友的對話內容，讓大家覺得很貼切？', options: ['做白日夢', '天真無邪', '愛抱怨', '語重心長'], answer: '天真無邪', context: '2023/12/27，嫚芸提到她媽覺得她們很會做夢、對話很天真。' },
+            { id: 117, category: 'meaningful', question: '2024 年 Ning 差點在南港被計程車撞到，當時哪位「路人」的行為讓她直呼「直接戀愛」？', options: ['計程車司機下車道歉', '後車司機下車關心並表示有行車紀錄器可檢舉', '警察立刻出現抓人', '5+ 剛好路過扶起她'], answer: '後車司機下車關心並表示有行車紀錄器可檢舉', context: '2023年12月15日，Ning 分享驚魂記，後車司機的正義感讓她感到溫暖，群組也紛紛叮嚀她要注意安全。' },
+            { id: 201, category: 'funny', question: '2025 年 Ning 同事 K 把抱怨 Ning 的訊息誤發給誰，造成超級社死現場？', options: ['老闆', '警衛', 'Ning 本人', '點子'], answer: 'Ning 本人', context: '同事 K 誤發訊息罵 Ning「難伺候」給 Ning，Ning 截圖跟大家分享這場荒唐戲碼。' },
+            { id: 202, category: 'funny', question: '點子在 2025 年因為被店員叫了什麼稱呼，氣到當場取消五星好評？', options: ['大姊', '姐', '小姐', '肥婆'], answer: '姐', context: '27 歲的點子不滿 20 出頭的店員叫她「姐」，憤而撤銷好評。' },
+            { id: 203, category: 'funny', question: '在 2022 年規劃六福村行程時，「分母」一詞的正確定義是？', options: ['數學好的朋友', '另一半、工具人或 ATM', '不付錢的人', '負責開車的人'], answer: '另一半、工具人或 ATM', context: '5+ 將其正名為「分母」，價值就是當 ATM。' },
+            { id: 204, category: 'funny', question: '高中老師「阿梅」的哪一個妝容特徵讓 5+ 永生難忘？', options: ['大紅唇', '藍綠色眼影', '誇張假睫毛', '畫到太陽穴的眉毛'], answer: '藍綠色眼影', context: '大家回憶阿梅變年輕了，但那藍綠色眼影依然是經典。' },
+            { id: 205, category: 'funny', question: '5+ 曾對老大發出的「吃掉豪豪」發言，被點子吐槽什麼？', options: ['戀童發言', '危險發言', '變態發言', '飢餓發言'], answer: '危險發言', context: '5+ 因為豪豪太可愛想「吃掉他」，被點子笑說是危險發言。' },
+            { id: 206, category: 'funny', question: '哪一次跨年，大家被形容為「跟遊民搶地盤」，在公園發抖跨年？', options: ['2022 高雄', '2023 宜蘭', '2024 桃園藝文公園', '2025 老大家'], answer: '2024 桃園藝文公園', context: '沒訂到餐廳只能在公園吹冷風玩「三個字」，回想起來超荒謬。' },
+            { id: 207, category: 'funny', question: '2025 年跨年討論住宿時，Ning 查到哪一間「過夜網咖」開價 13,000 元？', options: ['台北館', '中壢館', '桃園館', '高雄館'], answer: '中壢館', context: '網咖跨年價高得離譜，大家笑稱要「直播斗內」才能回本。' },
+            { id: 208, category: 'funny', question: '嫚芸形容接駁司機是「東港拓海」，是因為除了飆車他還做了什麼荒唐事？', options: ['邊開車邊吃飯', '把大家停放在路邊 人不知道去哪', '載大家去加油站洗車', '忘記東港在哪'], answer: '把大家停放在路邊 人不知道去哪', context: '司機停車進店，大家一度以為他要去吃飯，結果只是去廁所。' },
+            { id: 209, category: 'funny', question: '高中老師講鬼故事時，手勢配上的語助詞是什麼？', options: ['ㄍㄧˇㄍㄨㄞˊㄍㄧˇㄍㄨㄞˊ', '叭啦叭啦', '嘿唷嘿唷', '叮叮噹噹'], answer: 'ㄍㄧˇㄍㄨㄞˊㄍㄧˇㄍㄨㄞˊ', context: '英文老師模仿開門聲的手勢與語助詞，讓大家記憶深刻。' },
+            { id: 210, category: 'funny', question: '某次聚會玩刮刮樂，大家的「戰績」如何？', options: ['5+ 獨得 1000 元', '4 張全槓龜，老闆不可置信', 'Ning 中了 100 元', '嫚芸中了免費一張'], answer: '4 張全槓龜', context: '運氣差到老闆親自拿過去對，確認真的都沒中。' },
+            { id: 211, category: 'funny', question: '2025 年 4 月聚餐，老大 (俞均) 被路人撕下什麼東西，全場笑瘋？', options: ['吊牌沒撕', '豪豪貼的貼紙', '衛生紙', '衣服標籤'], answer: '豪豪貼的貼紙', context: '豪豪趁老大不注意在他背後貼貼紙，路人好心提醒引發爆笑。' },
+            { id: 212, category: 'funny', question: '成員們曾為了連網路，集體躲在哪個荒唐地點並拿桌子擋門？', options: ['垃圾場', '廁所門口', '警衛室', '校長室'], answer: '廁所門口', context: 'Ning 回憶以前為了 Wi-Fi 擠在廁所門口的熱血往事。' },
+            { id: 213, category: 'funny', question: '5+ 曾對自己的「生日願望」感到後悔，主因是什麼？', options: ['願望沒成真', '把願望用在垃圾（前男友）身上', '忘了許願', '願望太簡單'], answer: '把願望用在垃圾（前男友）身上', context: '5+ 突然驚覺自己把願望浪費在不值得的人身上，大喊失算。' },
+            { id: 214, category: 'funny', question: '哪位成員被規定每週必須把車開出去一次，否則電瓶會沒電？', options: ['5+', 'Ning', '嫚芸', '點子'], answer: 'Ning', context: 'Ning 抱怨家裡的車太少開，必須每週強迫「出門呼吸」。' },
+            { id: 215, category: 'funny', question: '5+ 曾提出什麼「吸小朋友」的驚人理論？', options: ['吸了會變聰明', '常吸小朋友可以長生不老', '吸了會變漂亮', '可以預知未來'], answer: '常吸小朋友可以長生不老', context: '5+ 狂讚寶寶奶香味，開玩笑說這能延年益壽。' },
+            { id: 216, category: 'funny', question: '「東港拓海」司機的接駁車車牌號碼是多少？', options: ['RBF-1254', 'TDC-6131', 'WTF-8888', 'BCE-0520'], answer: 'TDC-6131', context: '2024/7/12，前往小琉球途中，司機飆車太猛，點子記下車牌自保。' },
+            { id: 217, category: 'funny', question: '高中某次慶生，大家在「A-Bao」早餐店發生了什麼荒唐的事？', options: ['跟老闆吵架', '集體在店裡睡覺', '把店裡的奶茶喝光', '忘記付錢'], answer: '集體在店裡睡覺', context: '高中回憶，某次慶生太累或太無聊，大家竟然集體在早餐店睡著。' },
+            { id: 218, category: 'funny', question: '哪位成員被稱為「鑒茶大師」，能敏銳捕捉啦啦隊員或同事身上的「茶味」？', options: ['5+', '點子', '嫚芸', '俞均'], answer: '點子', context: '2025年8月，點子精闢分析了某韓國啦啦隊員在台上的行為（如台上哭泣），被 5+ 封為鑒茶大師。' },
+            { id: 219, category: 'funny', question: '5+ 曾幫 Ning 的公司同事取了一個什麼樣的壞心綽號？', options: ['鍵盤阿姨', '波浪八婆', '巨嬰隊長', '池上便當鬼'], answer: '波浪八婆', context: '2025年8月21日，因為同事 K 道歉時說話拉長音且沒誠意，5+ 憤而幫她取名為「波浪八婆」。' },
+            { id: 220, category: 'funny', question: '2023 年跨年討論時，5+ 曾提出什麼「跨國政見」來尋求大家的支持？', options: ['飲料全面降價', '上班可以盡量做白日夢', '所有人都要學會開車', '每年出國三次'], answer: '上班可以盡量做白日夢', context: '2023年11月16日，5+ 開玩笑說如果她當選總統，政見就是上班可以做白日夢，嫚芸表示家裡 5 票都會投給她。' }
+        ];
+
+        function LineQuizGame() {
+            const [gameState, setGameState] = useState('home');
+            const [selectedCharId, setSelectedCharId] = useState('');
+            const [quizQuestions, setQuizQuestions] = useState([]);
+            const [currentQIndex, setCurrentQIndex] = useState(0);
+            const [score, setScore] = useState(0);
+            const [showFeedback, setShowFeedback] = useState(false);
+            const [lastAnswerCorrect, setLastAnswerCorrect] = useState(false);
+            const [selectedAnswer, setSelectedAnswer] = useState('');
+
+            const startGame = (charId) => {
+                setSelectedCharId(charId);
+                const shuffled = [...QUESTIONS_DB].sort(() => Math.random() - 0.5);
+                const selected = shuffled.slice(0, 15);
+                setQuizQuestions(selected);
+                setScore(0);
+                setCurrentQIndex(0);
+                setShowFeedback(false);
+                setGameState('playing');
+            };
+
+            const handleAnswer = (answer) => {
+                if (showFeedback) return;
+                const currentQ = quizQuestions[currentQIndex];
+                const isCorrect = answer === currentQ.answer;
+                setSelectedAnswer(answer);
+                setLastAnswerCorrect(isCorrect);
+                if (isCorrect) setScore(s => s + 10);
+                setShowFeedback(true);
+            };
+
+            const nextQuestion = () => {
+                setShowFeedback(false);
+                setSelectedAnswer('');
+                if (currentQIndex < quizQuestions.length - 1) {
+                    setCurrentQIndex(prev => prev + 1);
+                } else {
+                    setGameState('result');
+                }
+            };
+
+            const getScoreTitle = (s) => {
+                if (s === 150) return "豪豪粉絲團榮譽團長 👑";
+                if (s >= 110) return "核心幹部成員 🔥";
+                if (s >= 60) return "資深潛水員 🌊";
+                return "路過的吃瓜群眾 🍉";
+            };
+
+            const ScreenWrapper = ({ children, className = "" }) => (
+                <div className="min-h-screen w-full flex flex-col items-center justify-center p-4 relative font-sans overflow-x-hidden"
+                     style={{ backgroundColor: PALETTE.bg, color: PALETTE.textMain }}>
+                    <div className="absolute top-10 left-10 w-32 animate-pulse opacity-50 hidden md:block"><DecorativeCloud /></div>
+                    <div className="absolute top-20 right-20 w-24 animate-bounce opacity-40 hidden md:block" style={{ animationDuration: '3s' }}><DecorativeCloud /></div>
+                    <div className="absolute bottom-10 left-1/3 w-40 opacity-30"><DecorativeCloud /></div>
+                    <div className={`w-full max-w-md md:max-w-lg lg:max-w-xl bg-white/20 backdrop-blur-sm md:p-8 rounded-[3rem] shadow-2xl transition-all duration-300 ${className}`}>
+                        {children}
+                    </div>
+                </div>
+            );
+
+            if (gameState === 'home') {
+                return (
+                    <ScreenWrapper>
+                        <div className="bg-white rounded-[2.5rem] shadow-lg p-8 w-full border-4 border-white animate-pop-in relative overflow-hidden">
+                            <div className="flex flex-col items-center mb-10">
+                                <div className="w-32 h-32 mb-6 relative animate-[bounce_3s_infinite]">
+                                    <div className="relative z-10 p-2"><CuteCar className="w-full h-full drop-shadow-md" /></div>
+                                </div>
+                                <h1 className="text-3xl md:text-4xl font-black tracking-tight text-center text-gray-800 leading-tight">豪豪粉絲團<br/><span style={{ color: PALETTE.coral }}>回憶大考驗</span></h1>
+                                <div className="mt-3 px-3 py-1 bg-orange-100 rounded-full text-orange-600 text-xs font-bold tracking-widest">2025-2026 SPECIAL</div>
+                            </div>
+                            <button onClick={() => setGameState('select_char')} className="w-full py-5 rounded-2xl font-black text-white text-xl shadow-xl hover:scale-105 active:scale-95 transition-all flex items-center justify-center gap-3" style={{ backgroundColor: PALETTE.coral }}>
+                                <Icons.Play className="w-6 h-6 fill-current" /> 開始旅程
+                            </button>
+                            <p className="text-xs text-gray-400 text-center mt-8">Designed By Kang</p>
+                        </div>
+                    </ScreenWrapper>
+                );
+            }
+
+            if (gameState === 'select_char') {
+                return (
+                    <ScreenWrapper>
+                        <div className="w-full relative z-10 animate-slide-in">
+                            <div className="flex justify-between items-center mb-6 px-2">
+                                <button onClick={() => setGameState('home')} className="bg-white/50 p-3 rounded-full text-white hover:bg-white/80 transition-colors shadow-sm"><Icons.RotateCcw className="w-5 h-5"/></button>
+                                <div className="text-white font-bold opacity-80">角色選擇</div>
+                                <div className="w-10"></div>
+                            </div>
+                            <div className="bg-white/90 backdrop-blur-md rounded-[2rem] p-6 shadow-xl mb-6 text-center border-b-8" style={{ borderColor: PALETTE.pink }}>
+                                <h2 className="text-2xl font-bold text-gray-700">請問，您是哪一位？</h2>
+                                <p className="text-xs text-gray-400 mt-2">選擇角色以解鎖專屬的 2026 年度分析</p>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 max-h-[50vh] overflow-y-auto p-2 custom-scrollbar">
+                                {CHARACTERS.map((char) => (
+                                    <button key={char.id} onClick={() => startGame(char.id)} className="relative overflow-hidden rounded-2xl p-4 bg-white shadow-md hover:shadow-lg hover:translate-x-1 transition-all text-left flex items-center gap-4 group border border-transparent hover:border-orange-200">
+                                        <div className="w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold text-white shadow-inner shrink-0" style={{ backgroundColor: char.color }}>{char.avatar}</div>
+                                        <span className="font-bold text-gray-700 text-lg group-hover:text-orange-500 transition-colors">{char.name}</span>
+                                        <Icons.ArrowRight className="ml-auto text-gray-300 group-hover:text-orange-400 group-hover:translate-x-1 transition-all" />
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    </ScreenWrapper>
+                );
+            }
+
+            if (gameState === 'playing') {
+                const currentQ = quizQuestions[currentQIndex];
+                return (
+                    <ScreenWrapper key={currentQIndex}>
+                        <div className="w-full relative z-10 flex flex-col h-full justify-center animate-slide-in">
+                            <div className="mb-8 flex items-center gap-3">
+                                <div className="flex-1 h-3 bg-black/10 rounded-full overflow-hidden backdrop-blur-sm">
+                                    <div className="h-full rounded-full transition-all duration-500 ease-out shadow-[0_0_10px_rgba(248,176,66,0.5)]" style={{ width: `${((currentQIndex + 1) / quizQuestions.length) * 100}%`, backgroundColor: PALETTE.yellow }}></div>
+                                </div>
+                                <span className="text-white font-bold text-sm drop-shadow-md">{currentQIndex + 1} / {quizQuestions.length}</span>
+                            </div>
+                            <div className="bg-white rounded-[2.5rem] p-8 shadow-xl mb-6 relative border-b-8 border-r-8 border-black/5 transform transition-transform hover:scale-[1.01]">
+                                <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-6 py-2 rounded-full text-white font-bold shadow-lg text-sm flex items-center gap-2 whitespace-nowrap" style={{ backgroundColor: currentQ.category === 'funny' ? '#f59e0b' : PALETTE.coral }}>
+                                    {currentQ.category === 'funny' ? '😆 荒唐回憶' : '💖 深刻回憶'}
+                                </div>
+                                <div className="mt-4 p-6 rounded-2xl rounded-tl-none text-xl font-medium leading-relaxed shadow-inner bg-gray-50 text-gray-800 border border-gray-100">{currentQ.question}</div>
+                            </div>
+                            <div className="grid gap-3">
+                                {currentQ.options.map((option, idx) => {
+                                    let bgStyle = 'white'; let textStyle = '#4a5568'; let borderStyle = '2px solid transparent';
+                                    if (showFeedback) {
+                                        if (option === currentQ.answer) { bgStyle = PALETTE.secondary; textStyle = 'white'; }
+                                        else if (option === selectedAnswer) { bgStyle = PALETTE.coral; textStyle = 'white'; }
+                                        else { bgStyle = '#f7fafc'; textStyle = '#cbd5e0'; }
+                                    }
+                                    return (
+                                        <button key={idx} disabled={showFeedback} onClick={() => handleAnswer(option)} className="w-full p-5 rounded-2xl font-bold shadow-sm transition-all flex items-center justify-between group active:scale-95 text-left hover:shadow-md" style={{ backgroundColor: bgStyle, color: textStyle, border: borderStyle }}>
+                                            <span className="flex items-center gap-4">
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 transition-colors ${showFeedback && option === currentQ.answer ? 'bg-white text-green-500' : 'bg-gray-100 text-gray-500'}`}>{String.fromCharCode(65 + idx)}</div>
+                                                <span className="text-base">{option}</span>
+                                            </span>
+                                            {showFeedback && option === currentQ.answer && <Icons.CheckCircle className="w-6 h-6 shrink-0 animate-bounce"/>}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                        {showFeedback && (
+                            <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
+                                <div className="bg-white w-full max-w-sm rounded-[2rem] overflow-hidden shadow-2xl animate-pop-in">
+                                    <div className="p-5 text-center text-white font-black text-2xl tracking-widest" style={{ backgroundColor: lastAnswerCorrect ? PALETTE.secondary : PALETTE.coral }}>
+                                        {lastAnswerCorrect ? 'BINGO! 🎉' : 'OH NO... 🥺'}
+                                    </div>
+                                    <div className="p-8 bg-gray-50">
+                                        <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm text-gray-700 mb-8 relative overflow-hidden">
+                                            <div className="absolute top-0 left-0 w-1 h-full bg-orange-300"></div>
+                                            <span className="block text-xs font-bold text-gray-400 mb-2 uppercase tracking-wide flex items-center gap-1"><Icons.Clock className="w-3 h-3"/> Context</span>
+                                            <p className="leading-relaxed">{currentQ.context}</p>
+                                        </div>
+                                        <button onClick={nextQuestion} className="w-full py-4 rounded-xl font-black text-white shadow-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2" style={{ backgroundColor: PALETTE.yellow }}>NEXT <Icons.ArrowRight className="w-5 h-5"/></button>
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                    </ScreenWrapper>
+                );
+            }
+
+            if (gameState === 'result') {
+                const analysis = CHARACTER_ANALYSIS[selectedCharId];
+                const characterName = CHARACTERS.find(c => c.id === selectedCharId)?.name;
+                const scoreTitle = getScoreTitle(score);
+
+                return (
+                    <ScreenWrapper>
+                        <div className="w-full bg-white rounded-[2.5rem] shadow-2xl overflow-hidden relative z-10 max-h-[85vh] overflow-y-auto animate-slide-in">
+                            <div className="p-10 text-center relative" style={{ backgroundColor: score >= 80 ? PALETTE.pink : '#cbd5e0' }}>
+                                <div className="relative z-10">
+                                    <Icons.Trophy className="w-20 h-20 mx-auto text-white drop-shadow-lg mb-4 animate-bounce" />
+                                    <h2 className="text-5xl font-black text-white drop-shadow-md tracking-tighter">{score} 分</h2>
+                                    <div className="inline-block mt-3 px-4 py-1 bg-white/20 backdrop-blur-sm rounded-full text-white font-bold text-lg">{scoreTitle}</div>
+                                </div>
+                                <div className="absolute top-0 left-0 w-full h-full opacity-10 bg-[radial-gradient(circle_at_center,_white_2px,_transparent_2px)] bg-[length:20px_20px]"></div>
+                            </div>
+                            <div className="p-8">
+                                <div className="mb-8">
+                                    <div className="flex items-center gap-2 mb-4">
+                                        <Icons.Star className="w-6 h-6 text-yellow-400 fill-current animate-spin-slow" />
+                                        <h3 className="font-bold text-gray-800 text-xl">2026 年度人物分析</h3>
+                                    </div>
+                                    <div className="bg-slate-50 rounded-[2rem] p-6 border-2 border-slate-100 relative">
+                                        <div className="absolute -top-3 left-6 bg-white px-3 py-1 rounded-full text-xs font-bold text-gray-400 shadow-sm border border-gray-100">To: {characterName}</div>
+                                        <h4 className="text-2xl font-black mb-4 mt-2 text-center" style={{ color: PALETTE.coral }}>{analysis.title}</h4>
+                                        <div className="space-y-6 text-sm text-gray-600 leading-loose">
+                                            <div className="p-4 bg-white rounded-xl shadow-sm">
+                                                <strong className="block text-gray-800 mb-2 text-base border-b pb-2 border-gray-100">📅 年度回顧</strong>
+                                                {analysis.summary}
+                                            </div>
+                                            <div className="p-4 bg-orange-50 rounded-xl border border-orange-100 relative overflow-hidden">
+                                                <div className="absolute top-0 right-0 p-4 opacity-10"><Icons.Heart className="w-12 h-12 text-red-500"/></div>
+                                                <strong className="block text-gray-800 mb-2 text-base flex items-center gap-2 text-orange-800"><Icons.Heart className="w-4 h-4 text-red-500 fill-current"/> 未來建議</strong>
+                                                {analysis.advice}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button onClick={() => setGameState('home')} className="w-full py-5 rounded-2xl font-black text-white shadow-xl hover:translate-y-1 transition-all flex items-center justify-center gap-2 group" style={{ backgroundColor: '#4a5568' }}>
+                                    <Icons.RotateCcw className="w-5 h-5 group-hover:-rotate-180 transition-transform duration-500"/> 回到首頁
+                                </button>
+                            </div>
+                        </div>
+                    </ScreenWrapper>
+                );
+            }
+            return null;
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<LineQuizGame />);
+    </script>
+</body>
+</html>
